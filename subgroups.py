@@ -59,7 +59,7 @@ def main():
         hist = Counter(order(pt, a) for pt in pts)
         two_torsion = [pt for pt in pts if pt[1] == 0]
 
-        print(f"y^2 = x^3 + {a}x + {b}  (mod {P})   N = {n}   ->  {structure}")
+        print(f"y^2 ≡ x^3 + {a}x + {b}  (mod {P})   N = {n}   ->  {structure}")
         print(f"  order histogram (all orders divide {n} -- Lagrange):")
         for d in sorted(hist):
             bar = "#" * (hist[d] // 2 or 1)

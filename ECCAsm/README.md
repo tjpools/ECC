@@ -1,6 +1,6 @@
 # ECCAsm — assembly field core, C++ everything else
 
-The same curve, `y² = x³ + 3x + 2 (mod 97)`, with a strict division of
+The same curve, `y² ≡ x³ + 3x + 2 (mod 97)`, with a strict division of
 labor:
 
 - **Assembly implements** the four field primitives:

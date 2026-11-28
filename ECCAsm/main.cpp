@@ -21,7 +21,7 @@ static void plot(const std::vector<Point> &pts) {
         for (auto &c : row) c = '.';
     for (const Point &p : pts) grid[p.y][p.x] = '*';
 
-    std::printf("\n  y^2 = x^3 + %ldx + %ld  (mod %ld)   -- %zu affine points\n\n",
+    std::printf("\n  y^2 ≡ x^3 + %ldx + %ld  (mod %ld)   -- %zu affine points\n\n",
                 A, B, P, pts.size());
     for (long y = P - 1; y >= 0; y--) {
         std::printf("%3ld ", y);

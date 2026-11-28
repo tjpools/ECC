@@ -1,6 +1,6 @@
 """Toy elliptic curve cryptography over the prime field F_97.
 
-Curve:  y^2 = x^3 + 3x + 2  (mod 97)
+Curve:  y^2 ≡ x^3 + 3x + 2  (mod 97)
 
 The group of points (plus the point at infinity O) has prime order 103,
 so *every* point except O generates the whole group.
@@ -31,7 +31,7 @@ def inv_mod(k: int, m: int = P) -> int:
 
 
 def is_on_curve(pt) -> bool:
-    """True if pt satisfies y^2 = x^3 + Ax + B (mod P), or is infinity."""
+    """True if pt satisfies y^2 ≡ x^3 + Ax + B (mod P), or is infinity."""
     if pt is O:
         return True
     x, y = pt
@@ -124,6 +124,6 @@ G = (0, 83)     # 83^2 = 6889 = 71*97 + 2  ->  y^2 = 2 = 0^3 + 3*0 + 2  ✓
 
 if __name__ == "__main__":
     pts = all_points()
-    print(f"Curve: y^2 = x^3 + {A}x + {B}  (mod {P})")
+    print(f"Curve: y^2 ≡ x^3 + {A}x + {B}  (mod {P})")
     print(f"Affine points: {len(pts)}   (+ infinity = {len(pts) + 1} = N)")
     print(f"Generator G = {G}, order {point_order(G)}")

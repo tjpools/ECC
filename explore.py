@@ -13,7 +13,7 @@ def scatter(pts):
     grid = [["." for _ in range(P)] for _ in range(P)]
     for x, y in pts:
         grid[y][x] = "*"
-    print(f"\n  y^2 = x^3 + {A}x + {B}  (mod {P})   -- {len(pts)} affine points\n")
+    print(f"\n  y^2 ≡ x^3 + {A}x + {B}  (mod {P})   -- {len(pts)} affine points\n")
     for y in range(P - 1, -1, -1):
         print(f"{y:3d} " + "".join(grid[y]))
     print("    " + "".join(str(x % 10) for x in range(P)))

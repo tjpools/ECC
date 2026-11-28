@@ -13,7 +13,7 @@ Elliptic Curve Cryptography small enough to do by hand — twice:
 ## The curve
 
 ```
-y² = x³ + 3x + 2   (mod 97)
+y² ≡ x³ + 3x + 2   (mod 97)
 ```
 
 - **Field:** 𝔽₉₇ — all coordinates are integers mod the prime 97.

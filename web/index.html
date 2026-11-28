@@ -41,9 +41,9 @@
   <h1>Group structure lab over F₉₇</h1>
 
   <select id="curve">
-    <option value="0">y² = x³ + 3x + 2 — N = 103 — Z/103 (cyclic, prime)</option>
-    <option value="1">y² = x³ + 3x + 5 — N = 100 — Z/100 (cyclic, composite)</option>
-    <option value="2">y² = x³ + x + 17 — N = 100 — Z/2 × Z/50 (NOT cyclic)</option>
+    <option value="0">y² ≡ x³ + 3x + 2 — N = 103 — Z/103 (cyclic, prime)</option>
+    <option value="1">y² ≡ x³ + 3x + 5 — N = 100 — Z/100 (cyclic, composite)</option>
+    <option value="2">y² ≡ x³ + x + 17 — N = 100 — Z/2 × Z/50 (NOT cyclic)</option>
   </select>
 
   <div class="sub">Click one point to see its <em>order</em>.<br>
@@ -71,11 +71,11 @@
 const P = 97;
 
 const CURVES = [
-  { a: 3, b: 2,  N: 103, G: { x: 0, y: 83 }, name: "y² = x³ + 3x + 2",
+  { a: 3, b: 2,  N: 103, G: { x: 0, y: 83 }, name: "y² ≡ x³ + 3x + 2",
     structure: "Z/103 — prime order: by Lagrange every\npoint except O generates the WHOLE group.\nAny walk visits all 102 points." },
-  { a: 3, b: 5,  N: 100, G: { x: 1, y: 3 },  name: "y² = x³ + 3x + 5",
+  { a: 3, b: 5,  N: 100, G: { x: 1, y: 3 },  name: "y² ≡ x³ + 3x + 5",
     structure: "Z/100 — cyclic but composite: subgroups\nof order 1,2,4,5,10,20,25,50,100 exist.\nA walk only fills the subgroup its\nstarting point generates." },
-  { a: 1, b: 17, N: 100, G: { x: 3, y: 12 }, name: "y² = x³ + x + 17",
+  { a: 1, b: 17, N: 100, G: { x: 3, y: 12 }, name: "y² ≡ x³ + x + 17",
     structure: "Z/2 × Z/50 — NOT cyclic: no point has\norder 100, so no single point generates.\nThe three points with y = 0 (the cubic\nsplits!) each have order 2.\nMax possible walk: 50 points." },
 ];
 let cur = CURVES[0];
@@ -150,7 +150,7 @@ function drawBase() {
   for (const p of points) drawDot(p, "#2ea8ff44", 3.5);
 }
 
-function drawLine(s, c, color) {               // y = s x + c (mod P), wrapping
+function drawLine(s, c, color) {               // y ≡ s x + c (mod P), wrapping
   ctx.fillStyle = color;
   for (let x = 0; x < P; x++) {
     const y = mod(s * x + c);
@@ -216,7 +216,7 @@ function showAddition(p, q) {
     (doubling
       ? `Doubling: tangent slope\ns = (3x² + ${cur.a}) / 2y = ${s}\n`
       : `Chord slope\ns = (y₂−y₁)/(x₂−x₁) = ${s}\n`) +
-    `line: y = ${s}x + ${c}  (mod 97)\n\n` +
+    `line: y ≡ ${s}x + ${c}  (mod 97)\n\n` +
     `third intersection = (${r3.x}, ${r3.y})\nreflect over y = 48.5:\n\n` +
     `P + Q = ${fmt(sum)}`;
 }
