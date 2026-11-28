@@ -47,7 +47,7 @@ make test       # unit tests (group axioms, protocols, attacks)
 | [ecdsa.py](./ecdsa.py) | Textbook ECDSA with SHA-256 reduced mod N |
 | [crack.py](./crack.py) | Why 97 is a toy: O(N) and O(√N) discrete-log attacks, instant |
 | [nonce_reuse.py](./nonce_reuse.py) | Recover a private key from two signatures sharing a nonce (the PS3 break) |
-| [web/index.html](./web/index.html) | Interactive browser visualization: click two points to see chord-and-tangent addition wrap around mod 97 |
+| [web/index.html](./web/index.html) | Interactive browser visualization: click two points to see chord-and-tangent addition wrap around mod 97 — **[try it live](https://tjpools.github.io/ECC/web/)** |
 | [ECCAsm/](./ECCAsm/) | The group law in assembly — see its [README](./ECCAsm/README.md) |
 
 ## The one-paragraph theory
