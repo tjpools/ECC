@@ -4,16 +4,16 @@
 ;     a^(p-1) = 1  (mod p)   =>   a^(-1) = a^(p-2) = a^95  (mod p)
 ;
 ; Computed with right-to-left binary exponentiation (square-and-multiply),
-; the multiplicative twin of the double-and-add loop in point.asm.
+; the multiplicative twin of the double-and-add loop in point.cpp.
 
-extern f_mul
+extern mod_mul
 
-global f_inv
+global mod_inverse
 
 section .text
 
-; long f_inv(long a) -- a^(-1) mod 97, for a != 0 (mod 97)
-f_inv:
+; long mod_inverse(long a) -- a^(-1) mod 97, for a != 0 (mod 97)
+mod_inverse:
     push    rbx
     push    r12
     push    r13                 ; 3 pushes: stack stays 16-byte aligned at calls
@@ -27,14 +27,14 @@ f_inv:
     jz      .square
     mov     rdi, r12            ; result = result * base
     mov     rsi, rbx
-    call    f_mul
+    call    mod_mul
     mov     r12, rax
 .square:
     shr     r13, 1
     jz      .done
     mov     rdi, rbx            ; base = base * base
     mov     rsi, rbx
-    call    f_mul
+    call    mod_mul
     mov     rbx, rax
     jmp     .loop
 

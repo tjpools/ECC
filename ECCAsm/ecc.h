@@ -1,29 +1,38 @@
-// ecc.h -- C++ view of the assembly ECC core.
+// ecc.h -- the boundary between C++ and assembly.
+//
+// Assembly implements: mod_add, mod_sub, mod_mul, mod_inverse.
+// C++ implements everything else: the group law (point.cpp), and all
+// printing / testing / visualization / file I/O (main.cpp, tests.cpp).
 
 #pragma once
 
-// Curve parameters: y^2 = x^3 + Ax + B over F_P, group order N.
-constexpr int P = 97;
-constexpr int A = 3;
-constexpr int B = 2;
-constexpr int N = 103;
+// Curve parameters: y^2 = x^3 + Ax + B over F_P, group order N (prime).
+constexpr long P = 97;
+constexpr long A = 3;
+constexpr long B = 2;
+constexpr long N = 103;
 
-// Matches the 24-byte layout assumed by point.asm (offsets 0, 8, 16).
 struct Point {
-    long x;
-    long y;
-    long inf;   // nonzero = point at infinity (group identity)
+    long x = 0;
+    long y = 0;
+    bool inf = true;    // true = point at infinity (group identity)
 };
 
+inline constexpr Point O{};                 // identity
+inline constexpr Point G{0, 83, false};     // generator: 83^2 = 2 (mod 97)
+
+// --- the assembly layer (field.asm, inverse.asm) ---------------------------
 extern "C" {
-// field.asm
-long f_reduce(long a);
-long f_add(long a, long b);
-long f_sub(long a, long b);
-long f_mul(long a, long b);
-// inverse.asm
-long f_inv(long a);
-// point.asm (r may alias its inputs)
-void pt_add(Point *r, const Point *p, const Point *q);
-void pt_mul(Point *r, long k, const Point *p);
+long mod_reduce(long a);            // a mod P, in [0, P-1]
+long mod_add(long a, long b);       // (a + b) mod P
+long mod_sub(long a, long b);       // (a - b) mod P
+long mod_mul(long a, long b);       // (a * b) mod P
+long mod_inverse(long a);           // a^-1 mod P, a != 0
 }
+
+// --- the C++ layer (point.cpp) ----------------------------------------------
+bool  operator==(const Point &a, const Point &b);
+Point neg(const Point &p);                      // (x, y) -> (x, -y)
+Point add(const Point &p, const Point &q);      // chord-and-tangent
+Point mul(long k, const Point &p);              // double-and-add
+bool  on_curve(const Point &p);

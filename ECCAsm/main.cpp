@@ -1,33 +1,64 @@
-// main.cpp -- demo driver for the assembly ECC core.
+// main.cpp -- printing, visualization, and file I/O for the asm field core.
 //
-// All the math lives in field.asm / inverse.asm / point.asm; this file
-// just calls it: enumerates the curve, walks the cyclic group, and runs
-// a toy ECDH key exchange.
+//   ./ecc_demo            run everything
+//   ./ecc_demo points.csv also export all points to a CSV (file I/O demo)
 
 #include <cstdio>
+#include <fstream>
 #include <random>
+#include <vector>
 
 #include "ecc.h"
 
-static const Point G = {0, 83, 0};   // generator: 83^2 = 2 = 0^3 + 3*0 + 2 (mod 97)
+// ---------------------------------------------------------------------------
+// Visualization: ASCII scatter plot of the curve, y upward, x rightward.
+// Note the mirror symmetry about y = 48.5 -- every point (x, y) has a
+// partner (x, 97 - y), its additive inverse.
+// ---------------------------------------------------------------------------
+static void plot(const std::vector<Point> &pts) {
+    static char grid[P][P];
+    for (auto &row : grid)
+        for (auto &c : row) c = '.';
+    for (const Point &p : pts) grid[p.y][p.x] = '*';
 
-int main() {
-    std::printf("Curve: y^2 = x^3 + %dx + %d  (mod %d)   [asm core]\n\n", A, B, P);
-
-    // --- Enumerate the curve using f_mul/f_add from field.asm ------------
-    int count = 0;
-    for (long x = 0; x < P; x++) {
-        long rhs = f_add(f_mul(f_mul(x, x), x), f_add(f_mul(A, x), B));
-        for (long y = 0; y < P; y++)
-            if (f_mul(y, y) == rhs) count++;
+    std::printf("\n  y^2 = x^3 + %ldx + %ld  (mod %ld)   -- %zu affine points\n\n",
+                A, B, P, pts.size());
+    for (long y = P - 1; y >= 0; y--) {
+        std::printf("%3ld ", y);
+        fwrite(grid[y], 1, P, stdout);
+        std::putchar('\n');
     }
-    std::printf("Affine points: %d  (+ infinity = %d = N, prime)\n\n", count, count + 1);
+    std::printf("    ");
+    for (long x = 0; x < P; x++) std::putchar('0' + x % 10);
+    std::putchar('\n');
+}
 
-    // --- Walk the group with pt_add from point.asm ------------------------
-    std::printf("Walking k*G for G = (%ld, %ld):\n", G.x, G.y);
-    Point acc = {0, 0, 1};               // start at O
+// ---------------------------------------------------------------------------
+// File I/O: dump every point as CSV -- plot it with gnuplot, a spreadsheet...
+// ---------------------------------------------------------------------------
+static void export_csv(const std::vector<Point> &pts, const char *path) {
+    std::ofstream out(path);
+    out << "x,y\n";
+    for (const Point &p : pts) out << p.x << ',' << p.y << '\n';
+    std::printf("\nWrote %zu points to %s\n", pts.size(), path);
+}
+
+int main(int argc, char **argv) {
+    // Enumerate the curve -- every mod_* call below executes in assembly.
+    std::vector<Point> pts;
+    for (long x = 0; x < P; x++)
+        for (long y = 0; y < P; y++)
+            if (Point p{x, y, false}; on_curve(p)) pts.push_back(p);
+
+    plot(pts);
+    std::printf("\nTotal: %zu affine + infinity = %ld = N (prime -- every "
+                "point generates)\n", pts.size(), N);
+
+    // Walk the cyclic group.
+    std::printf("\nWalking k*G for G = (%ld, %ld):\n", G.x, G.y);
+    Point acc = O;
     for (long k = 1; k <= N; k++) {
-        pt_add(&acc, &acc, &G);
+        acc = add(acc, G);
         if (k <= 5 || k >= N - 1) {
             if (acc.inf)
                 std::printf("  %3ld * G = O   (identity -- the group is cyclic)\n", k);
@@ -38,22 +69,18 @@ int main() {
         }
     }
 
-    // --- ECDH with pt_mul --------------------------------------------------
+    // ECDH key exchange.
     std::printf("\n--- ECDH key exchange ---\n");
     std::random_device rd;
     long a = rd() % (N - 1) + 1;
     long b = rd() % (N - 1) + 1;
-
-    Point A_pub, B_pub, s1, s2;
-    pt_mul(&A_pub, a, &G);               // Alice sends aG
-    pt_mul(&B_pub, b, &G);               // Bob sends bG
-    pt_mul(&s1, a, &B_pub);              // Alice: a(bG)
-    pt_mul(&s2, b, &A_pub);              // Bob:   b(aG)
-
-    std::printf("Alice: d = %3ld, public aG = (%2ld, %2ld)\n", a, A_pub.x, A_pub.y);
-    std::printf("Bob:   d = %3ld, public bG = (%2ld, %2ld)\n", b, B_pub.x, B_pub.y);
+    Point aG = mul(a, G), bG = mul(b, G);
+    Point s1 = mul(a, bG), s2 = mul(b, aG);
+    std::printf("Alice: d = %3ld, public aG = (%2ld, %2ld)\n", a, aG.x, aG.y);
+    std::printf("Bob:   d = %3ld, public bG = (%2ld, %2ld)\n", b, bG.x, bG.y);
     std::printf("Shared secret: Alice (%2ld, %2ld)  Bob (%2ld, %2ld)  -> %s\n",
-                s1.x, s1.y, s2.x, s2.y,
-                (s1.x == s2.x && s1.y == s2.y && s1.inf == s2.inf) ? "MATCH" : "MISMATCH!");
+                s1.x, s1.y, s2.x, s2.y, s1 == s2 ? "MATCH" : "MISMATCH!");
+
+    if (argc > 1) export_csv(pts, argv[1]);
     return 0;
 }

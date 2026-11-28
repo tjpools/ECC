@@ -4,9 +4,11 @@ Elliptic Curve Cryptography small enough to do by hand — twice:
 
 - **Python reference** (this directory): readable, no dependencies,
   protocols and attacks included.
-- **[ECCAsm/](./ECCAsm/)**: the same curve with the math in x86-64 NASM
-  (`field.asm`, `inverse.asm`, `point.asm`) driven by C++
-  (`main.cpp`, `tests.cpp`). Both produce identical points.
+- **[ECCAsm/](./ECCAsm/)**: the same curve, split by language —
+  assembly implements `mod_add`, `mod_sub`, `mod_mul`, `mod_inverse`
+  (`field.asm`, `inverse.asm`); C++ provides the group law, printing,
+  testing, visualization, and file I/O (`point.cpp`, `main.cpp`,
+  `tests.cpp`). Both produce identical points.
 
 ## The curve
 
