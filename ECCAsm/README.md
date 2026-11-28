@@ -53,6 +53,39 @@ make debug                 # open the demo in edb (flatpak)
   call — a tail call: `mod_reduce`'s `ret` returns straight to the C++
   caller.
 
+## Probing with GDB and Ghidra
+
+The binaries are built for inspection (`-g -F dwarf`, `-no-pie`), and
+there are scripted harnesses for both tools:
+
+```sh
+make gdb        # scripted GDB tour (probe.gdb)
+make ghidra     # headless Ghidra -> decompiled asm layer in decomp.c
+make debug      # interactive edb (flatpak)
+```
+
+**`make gdb`** drives [probe.gdb](./probe.gdb) through four acts:
+1. disassemble `mod_add` / `mod_mul` as loaded in memory
+2. catch the first `mod_inverse` call (it comes from the tangent-slope
+   line in `point.cpp`), `finish` it, then *call back into the
+   inferior's own assembly* — `call mod_mul(a, result)` — to verify
+   a·a⁻¹ = 1 live
+3. single-step the square-and-multiply loop watching `rbx` (base),
+   `r12` (result), `r13` (exponent) — you can see the exponent halve
+   95 → 47 → 23 → ...
+4. silent counting breakpoints on all three field ops — hit counts
+   show how many assembly calls one group walk + ECDH costs
+
+**`make ghidra`** runs `analyzeHeadless`, imports `ecc_demo` into a
+local project (`ghidra_proj/`, gitignored), and
+[ExportDecomp.java](./ExportDecomp.java) dumps the decompiled C of the
+whole core to `decomp.c`. The fun part is reading what the decompiler
+recovered from your hand-written assembly: `mod_reduce` comes back as
+literally `param_1 % 0x61` (0x61 = 97), and `mod_inverse` as a
+`while` loop over exponent `0x5f` (= 95) — Fermat, reconstructed from
+`idiv` and `shr`. Open the same project in the GUI with
+`ghidraRun` → open `ghidra_proj/ECC.gpr`.
+
 ## In edb
 
 `make debug` opens the demo with symbols: break on `mod_mul` and watch

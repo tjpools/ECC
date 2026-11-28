@@ -29,7 +29,18 @@ test: ecc_tests
 debug: ecc_demo
 	flatpak run --filesystem=$(CURDIR) io.github.eteran.edb-debugger --run ./ecc_demo
 
-clean:
-	rm -f $(ASM_OBJS) ecc_demo ecc_tests points.csv
+gdb: ecc_demo
+	gdb -q -x probe.gdb
 
-.PHONY: all run test debug clean
+GHIDRA_PROJ := ghidra_proj
+ghidra: ecc_demo
+	mkdir -p $(GHIDRA_PROJ)
+	analyzeHeadless $(CURDIR)/$(GHIDRA_PROJ) ECC -import ecc_demo -overwrite \
+		-scriptPath $(CURDIR) -postScript ExportDecomp.java $(CURDIR)/decomp.c
+	@echo "--- decompiled asm layer written to decomp.c ---"
+
+clean:
+	rm -f $(ASM_OBJS) ecc_demo ecc_tests points.csv decomp.c
+	rm -rf $(GHIDRA_PROJ)
+
+.PHONY: all run test debug gdb ghidra clean

@@ -4,3 +4,5 @@ __pycache__/
 /ECCAsm/ecc_demo
 /ECCAsm/ecc_tests
 /ECCAsm/points.csv
+/ECCAsm/ghidra_proj/
+/ECCAsm/decomp.c
