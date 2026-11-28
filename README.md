@@ -79,6 +79,14 @@ prime it is ~2¹²⁸ steps. All of ECC lives in that gap.
 5. Time `brute_force` vs `bsgs` in [crack.py](./crack.py); estimate the
    wall-clock time for both if N were 2²⁵⁶.
 
+## See also
+
+- [Sascha Grau's elliptic curve plotter](https://graui.de/code/elliptic2/) —
+  plots any curve over 𝔽ₚ and tabulates the **complete addition table**
+  (the group's Cayley table). Enter a=3, b=2, r=97 to see our curve;
+  its table independently confirms every sum our four implementations
+  compute (e.g. row (0,83) × column (86,44) → (38,38), our `3G`).
+
 ## Do not use this for anything real
 
 Private keys here have ~6.7 bits of entropy. Real curves (P-256,
