@@ -1,6 +1,6 @@
 PY := python3
 
-.PHONY: explore ecdh ecdsa crack test clean
+.PHONY: explore ecdh ecdsa crack nonce web test clean
 
 explore:        ## plot the curve and walk the cyclic group
 	$(PY) explore.py
@@ -13,6 +13,12 @@ ecdsa:          ## sign/verify demo
 
 crack:          ## break the toy curve (brute force + BSGS)
 	$(PY) crack.py
+
+nonce:          ## nonce-reuse attack: recover the key from two signatures
+	$(PY) nonce_reuse.py
+
+web:            ## interactive curve visualization in the browser
+	xdg-open web/index.html
 
 test:           ## run the unit tests
 	$(PY) -m unittest -v

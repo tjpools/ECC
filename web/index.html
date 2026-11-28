@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>y² = x³ + 3x + 2 over F₉₇</title>
+<style>
+  :root { color-scheme: dark; }
+  body {
+    margin: 0; padding: 24px; background: #0d1117; color: #c9d1d9;
+    font: 14px/1.5 ui-monospace, "Cascadia Code", Consolas, monospace;
+    display: flex; flex-wrap: wrap; gap: 24px; justify-content: center;
+  }
+  canvas { background: #010409; border: 1px solid #30363d; border-radius: 6px; cursor: crosshair; }
+  #panel { width: 360px; }
+  h1 { font-size: 18px; margin: 0 0 4px; color: #e6edf3; }
+  .sub { color: #8b949e; margin-bottom: 16px; }
+  button {
+    background: #21262d; color: #c9d1d9; border: 1px solid #30363d;
+    border-radius: 6px; padding: 6px 14px; margin: 0 8px 8px 0;
+    font: inherit; cursor: pointer;
+  }
+  button:hover { border-color: #8b949e; }
+  #info {
+    background: #161b22; border: 1px solid #30363d; border-radius: 6px;
+    padding: 12px 14px; min-height: 200px; white-space: pre-wrap;
+  }
+  .p  { color: #58a6ff; }   /* P: blue   */
+  .q  { color: #d29922; }   /* Q: yellow */
+  .r3 { color: #8b949e; }   /* third intersection: grey */
+  .r  { color: #3fb950; }   /* P+Q: green */
+  .legend span { margin-right: 14px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+         margin-right: 4px; vertical-align: -1px; }
+</style>
+</head>
+<body>
+
+<canvas id="cv" width="679" height="679"></canvas>
+
+<div id="panel">
+  <h1>y² = x³ + 3x + 2&nbsp; (mod 97)</h1>
+  <div class="sub">103 points (102 shown + point at infinity O).<br>
+    Click a point, then another, to add them.<br>
+    Click the <em>same</em> point twice to double it.</div>
+
+  <div class="legend">
+    <span><i class="dot" style="background:#58a6ff"></i>P</span>
+    <span><i class="dot" style="background:#d29922"></i>Q</span>
+    <span><i class="dot" style="background:#8b949e"></i>−(P+Q)</span>
+    <span><i class="dot" style="background:#3fb950"></i>P+Q</span>
+  </div>
+
+  <div>
+    <button id="walk">Walk k·G</button>
+    <button id="clear">Clear</button>
+  </div>
+
+  <div id="info">Pick two points on the curve.
+
+The line through them wraps around mod 97
+(it leaves one edge and re-enters the other)
+and meets the curve in exactly one more
+point. Reflect that point over y = 48.5
+to get the sum P+Q.</div>
+</div>
+
+<script>
+"use strict";
+const P = 97, A = 3, B = 2, N = 103;
+const G = { x: 0, y: 83 };
+
+// ----- field arithmetic ----------------------------------------------------
+const mod  = (a, m = P) => ((a % m) + m) % m;
+function inv(a, m = P) {            // extended Euclid
+  let [old_r, r] = [mod(a, m), m], [old_s, s] = [1, 0];
+  while (r !== 0) {
+    const q = Math.floor(old_r / r);
+    [old_r, r] = [r, old_r - q * r];
+    [old_s, s] = [s, old_s - q * s];
+  }
+  return mod(old_s, m);
+}
+
+// ----- group law -----------------------------------------------------------
+const O = null;
+function slope(p, q) {              // slope of chord (p!=q) or tangent (p==q)
+  if (p.x === q.x && p.y === q.y)
+    return mod((3 * p.x * p.x + A) * inv(2 * p.y));
+  return mod((q.y - p.y) * inv(q.x - p.x));
+}
+function add(p, q) {
+  if (p === O) return q;
+  if (q === O) return p;
+  if (p.x === q.x && mod(p.y + q.y) === 0) return O;
+  const s = slope(p, q);
+  const x = mod(s * s - p.x - q.x);
+  return { x, y: mod(s * (p.x - x) - p.y) };
+}
+
+// ----- the set of curve points ---------------------------------------------
+const onCurve = (x, y) => mod(y * y) === mod(x * x * x + A * x + B);
+const points = [];
+for (let x = 0; x < P; x++)
+  for (let y = 0; y < P; y++)
+    if (onCurve(x, y)) points.push({ x, y });
+
+// ----- drawing ---------------------------------------------------------------
+const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+const CELL = cv.width / P;
+const px = v => (v + 0.5) * CELL;             // field coord -> canvas x
+const py = v => cv.height - (v + 0.5) * CELL; // field coord -> canvas y (flip)
+
+function drawDot(p, color, radius = 4) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(px(p.x), py(p.y), radius, 0, 2 * Math.PI);
+  ctx.fill();
+}
+
+function drawBase() {
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.strokeStyle = "#161b22";                 // light grid every 10
+  ctx.lineWidth = 1;
+  for (let i = 0; i < P; i += 10) {
+    ctx.beginPath(); ctx.moveTo(px(i), 0); ctx.lineTo(px(i), cv.height); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, py(i)); ctx.lineTo(cv.width, py(i)); ctx.stroke();
+  }
+  ctx.strokeStyle = "#21262d";                 // mirror line y = 48.5
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.moveTo(0, py(48)); ctx.lineTo(cv.width, py(48)); ctx.stroke();
+  ctx.setLineDash([]);
+  for (const p of points) drawDot(p, "#2ea8ff44", 3.5);
+}
+
+function drawLine(s, c, color) {               // y = s x + c (mod P), wrapping
+  ctx.fillStyle = color;
+  for (let x = 0; x < P; x++) {
+    const y = mod(s * x + c);
+    ctx.fillRect(px(x) - 1.5, py(y) - 1.5, 3, 3);
+  }
+}
+
+function drawVertical(x, color) {
+  ctx.fillStyle = color;
+  for (let y = 0; y < P; y++) ctx.fillRect(px(x) - 1.5, py(y) - 1.5, 3, 3);
+}
+
+// ----- interaction -----------------------------------------------------------
+const info = document.getElementById("info");
+let sel = [];           // selected points (0, 1, or 2)
+let walking = null;     // animation handle
+
+function fmt(p) { return p === O ? "O (infinity)" : `(${p.x}, ${p.y})`; }
+
+function showAddition(p, q) {
+  drawBase();
+  const sum = add(p, q);
+  const doubling = p.x === q.x && p.y === q.y;
+
+  if (sum === O) {                              // vertical line: P + (-P) = O
+    drawVertical(p.x, "#f85149aa");
+    drawDot(p, "#58a6ff"); drawDot(q, "#d29922");
+    info.textContent =
+      `P = ${fmt(p)}\nQ = ${fmt(q)}\n\nQ = −P: the line through them is\n` +
+      `vertical (x = ${p.x}) and meets the curve\nagain "at infinity".\n\nP + Q = O, the identity.`;
+    return;
+  }
+
+  const s = slope(p, q);
+  const c = mod(p.y - s * p.x);
+  drawLine(s, c, "#f85149aa");
+  const r3 = { x: sum.x, y: mod(-sum.y) };      // third intersection = -(P+Q)
+
+  drawDot(p, "#58a6ff", 5); drawDot(q, "#d29922", 5);
+  drawDot(r3, "#8b949e", 5); drawDot(sum, "#3fb950", 6);
+
+  // reflection arrow r3 -> sum
+  ctx.strokeStyle = "#3fb95088"; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]);
+  ctx.beginPath(); ctx.moveTo(px(r3.x), py(r3.y)); ctx.lineTo(px(sum.x), py(sum.y)); ctx.stroke();
+  ctx.setLineDash([]);
+
+  info.textContent =
+    `P = ${fmt(p)}\nQ = ${fmt(q)}\n\n` +
+    (doubling
+      ? `Doubling: tangent slope\ns = (3x² + ${A}) / 2y = ${s}\n`
+      : `Chord slope\ns = (y₂−y₁)/(x₂−x₁) = ${s}\n`) +
+    `line: y = ${s}x + ${c}  (mod 97)\n\n` +
+    `third intersection = (${r3.x}, ${r3.y})\nreflect over y = 48.5:\n\n` +
+    `P + Q = ${fmt(sum)}`;
+}
+
+cv.addEventListener("click", e => {
+  stopWalk();
+  const rect = cv.getBoundingClientRect();
+  const fx = Math.floor((e.clientX - rect.left) / CELL);
+  const fy = Math.floor((cv.height - (e.clientY - rect.top)) / CELL);
+  // snap to nearest curve point within 3 cells
+  let best = null, bestD = 9;
+  for (const p of points) {
+    const d = (p.x - fx) ** 2 + (p.y - fy) ** 2;
+    if (d < bestD) { best = p; bestD = d; }
+  }
+  if (!best) return;
+
+  if (sel.length === 2) sel = [];
+  sel.push(best);
+  if (sel.length === 1) {
+    drawBase();
+    drawDot(best, "#58a6ff", 5);
+    info.textContent = `P = ${fmt(best)}\n\nNow pick Q (same point = double).`;
+  } else {
+    showAddition(sel[0], sel[1]);
+  }
+});
+
+// ----- k*G walk animation ----------------------------------------------------
+function stopWalk() { if (walking) { clearInterval(walking); walking = null; } }
+
+document.getElementById("walk").addEventListener("click", () => {
+  stopWalk(); sel = [];
+  let k = 1, acc = { ...G }, trail = [];
+  walking = setInterval(() => {
+    drawBase();
+    for (const t of trail) drawDot(t, "#3fb95055", 3.5);
+    if (acc !== O) drawDot(acc, "#3fb950", 6);
+    info.textContent = `Walking the cyclic group:\n\n${k} · G = ${fmt(acc)}\n\n` +
+      `${trail.length + (acc !== O ? 1 : 0)} of 102 points visited`;
+    if (acc === O) { stopWalk(); info.textContent += "\n\nBack to O: the group is cyclic,\nevery point was visited exactly once."; return; }
+    trail.push(acc);
+    acc = add(acc, G); k++;
+  }, 120);
+});
+
+document.getElementById("clear").addEventListener("click", () => {
+  stopWalk(); sel = [];
+  drawBase();
+  info.textContent = "Pick two points on the curve.";
+});
+
+drawBase();
+</script>
+</body>
+</html>

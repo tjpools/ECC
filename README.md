@@ -32,6 +32,8 @@ make explore    # ASCII plot of all 102 points + walk the cyclic group
 make ecdh       # Diffie–Hellman key exchange
 make ecdsa      # sign & verify a message
 make crack      # recover a private key: brute force + baby-step giant-step
+make nonce      # the PS3 break: recover the key from one reused nonce
+make web        # interactive curve in your browser (click points to add them)
 make test       # unit tests (group axioms, protocols, attacks)
 ```
 
@@ -44,6 +46,8 @@ make test       # unit tests (group axioms, protocols, attacks)
 | [ecdh.py](./ecdh.py) | Shared secret from `a(bG) = b(aG)`; Eve only sees `G, aG, bG` |
 | [ecdsa.py](./ecdsa.py) | Textbook ECDSA with SHA-256 reduced mod N |
 | [crack.py](./crack.py) | Why 97 is a toy: O(N) and O(√N) discrete-log attacks, instant |
+| [nonce_reuse.py](./nonce_reuse.py) | Recover a private key from two signatures sharing a nonce (the PS3 break) |
+| [web/index.html](./web/index.html) | Interactive browser visualization: click two points to see chord-and-tangent addition wrap around mod 97 |
 | [ECCAsm/](./ECCAsm/) | The group law in assembly — see its [README](./ECCAsm/README.md) |
 
 ## The one-paragraph theory
@@ -68,6 +72,8 @@ prime it is ~2¹²⁸ steps. All of ECC lives in that gap.
 3. In [ecdsa.py](./ecdsa.py), sign **two different messages with the
    same nonce k** and recover the private key from the two signatures
    alone — this is exactly the bug that broke the PlayStation 3.
+   (Try it yourself first; the worked solution is
+   [nonce_reuse.py](./nonce_reuse.py).)
 4. Why does `mul()` reduce the scalar mod N and not mod P?
 5. Time `brute_force` vs `bsgs` in [crack.py](./crack.py); estimate the
    wall-clock time for both if N were 2²⁵⁶.
