@@ -1,0 +1,77 @@
+# ECC playground over 𝔽₉₇
+
+Elliptic Curve Cryptography small enough to do by hand — twice:
+
+- **Python reference** (this directory): readable, no dependencies,
+  protocols and attacks included.
+- **[ECCAsm/](./ECCAsm/)**: the same curve with the math in x86-64 NASM
+  (`field.asm`, `inverse.asm`, `point.asm`) driven by C++
+  (`main.cpp`, `tests.cpp`). Both produce identical points.
+
+## The curve
+
+```
+y² = x³ + 3x + 2   (mod 97)
+```
+
+- **Field:** 𝔽₉₇ — all coordinates are integers mod the prime 97.
+- **Group order:** N = 103 points (102 affine + the point at infinity O).
+  103 is **prime**, so every point except O generates the entire group.
+- Note N ≠ p! Hasse's theorem only promises |N − (p+1)| ≤ 2√p,
+  i.e. 79 ≤ N ≤ 117 for p = 97. We deliberately avoided curves with
+  N = 97 (order = field size is an "anomalous curve" — a real-world
+  cryptographic weakness).
+- **Generator:** G = (0, 83), since 83² ≡ 2 ≡ 0³ + 3·0 + 2 (mod 97).
+
+## Run the demos
+
+```sh
+make explore    # ASCII plot of all 102 points + walk the cyclic group
+make ecdh       # Diffie–Hellman key exchange
+make ecdsa      # sign & verify a message
+make crack      # recover a private key: brute force + baby-step giant-step
+make test       # unit tests (group axioms, protocols, attacks)
+```
+
+## The files
+
+| File | What it shows |
+|---|---|
+| [ecc.py](./ecc.py) | The whole group law in ~60 lines: chord-and-tangent addition, double-and-add scalar multiplication |
+| [explore.py](./explore.py) | Enumerates every point, plots them, verifies the group is cyclic |
+| [ecdh.py](./ecdh.py) | Shared secret from `a(bG) = b(aG)`; Eve only sees `G, aG, bG` |
+| [ecdsa.py](./ecdsa.py) | Textbook ECDSA with SHA-256 reduced mod N |
+| [crack.py](./crack.py) | Why 97 is a toy: O(N) and O(√N) discrete-log attacks, instant |
+| [ECCAsm/](./ECCAsm/) | The group law in assembly — see its [README](./ECCAsm/README.md) |
+
+## The one-paragraph theory
+
+Points on the curve form an **abelian group**: to add P and Q, draw the
+line through them, find the third intersection with the curve, and
+reflect it over the x-axis. A vertical line "meets the curve at
+infinity", which acts as the identity O. Scalar multiplication
+`dG = G + G + ... + G` is fast (double-and-add: ~log₂ d steps), but
+inverting it — given `G` and `Q = dG`, find `d` — is the **elliptic
+curve discrete logarithm problem (ECDLP)**, believed to take ~√N steps.
+Over 𝔽₉₇ that is √103 ≈ 10 steps (see `make crack`). Over a 256-bit
+prime it is ~2¹²⁸ steps. All of ECC lives in that gap.
+
+## Exercises
+
+1. **By hand:** compute `G + G` for G = (0, 83) using the tangent rule
+   `s = (3x² + a) / 2y mod 97` (you'll need the inverse of 166 mod 97 —
+   use the extended Euclidean algorithm). Check against `mul(2, G)`.
+2. Change `B = 2` to `B = 7` in [ecc.py](./ecc.py) and rerun
+   `make explore`. How many points now? Is the order still prime?
+3. In [ecdsa.py](./ecdsa.py), sign **two different messages with the
+   same nonce k** and recover the private key from the two signatures
+   alone — this is exactly the bug that broke the PlayStation 3.
+4. Why does `mul()` reduce the scalar mod N and not mod P?
+5. Time `brute_force` vs `bsgs` in [crack.py](./crack.py); estimate the
+   wall-clock time for both if N were 2²⁵⁶.
+
+## Do not use this for anything real
+
+Private keys here have ~6.7 bits of entropy. Real curves (P-256,
+secp256k1, Curve25519) use ~256-bit primes, constant-time field
+arithmetic, and carefully vetted parameters.
