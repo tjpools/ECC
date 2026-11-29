@@ -48,7 +48,7 @@ make test       # unit tests (group axioms, protocols, attacks)
 | [crack.py](./crack.py) | Why 97 is a toy: O(N) and O(√N) discrete-log attacks, instant |
 | [nonce_reuse.py](./nonce_reuse.py) | Recover a private key from two signatures sharing a nonce (the PS3 break) |
 | [subgroups.py](./subgroups.py) | Point-order census on three curves: the structure theorem E ≅ ℤ/n₁ × ℤ/n₂, Lagrange, and Euler's φ |
-| [web/index.html](./web/index.html) | Interactive **group structure lab**: three curves (ℤ/103, ℤ/100, ℤ/2×ℤ/50), click a point for its order, add points, and watch walks get trapped in subgroups — **[try it live](https://tjpools.github.io/ECC/web/)** |
+| [web/index.html](./web/index.html) | Interactive **group structure lab**: three curves (ℤ/103, ℤ/100, ℤ/2×ℤ/50), click a point for its order, add points, and view scalar walks in 2D or lifted to (x, y, k) in 3D — **[try it live](https://tjpools.github.io/ECC/web/)** |
 | [ECCAsm/](./ECCAsm/) | The group law in assembly — see its [README](./ECCAsm/README.md) |
 
 ## The one-paragraph theory
@@ -62,6 +62,22 @@ inverting it — given `G` and `Q = dG`, find `d` — is the **elliptic
 curve discrete logarithm problem (ECDLP)**, believed to take ~√N steps.
 Over 𝔽₉₇ that is √103 ≈ 10 steps (see `make crack`). Over a 256-bit
 prime it is ~2¹²⁸ steps. All of ECC lives in that gap.
+
+## Scalar order and the 3D lift
+
+For a generator G, the scalar k is the walk's ordering parameter:
+`G, 2G, ..., 102G, O` corresponds to k = 1, 2, ..., 102, 103 on
+this curve. Every affine point has a unique scalar index modulo N, but
+the 2D coordinates (x, y) do not display that ordering. Recovering k
+from Q = kG is the discrete logarithm problem.
+
+The web lab's **3D Walk** plots each affine point as `(x(k), y(k), k)`.
+The scalar coordinate makes the sequence explicit; the x and y values
+still jump around because of modular arithmetic and the group law. This
+is a scalar-indexed lift, not a smooth geometric helix. The 2D projection
+may look chaotic, but the walk is a finite deterministic cycle, not chaos
+in the dynamical-systems sense. The point at infinity O has no affine
+(x, y), so it is marked separately at the start and return of the walk.
 
 ## Exercises
 

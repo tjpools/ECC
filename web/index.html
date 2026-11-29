@@ -49,7 +49,8 @@
   <div class="sub">Click one point to see its <em>order</em>.<br>
     Click a second point to add them (same point = double).<br>
     <b>Walk</b> repeatedly adds the selected point to itself —<br>
-    on composite-order curves it can get trapped in a subgroup.</div>
+    on composite-order curves it can get trapped in a subgroup.<br>
+    <b>3D Walk</b> lifts each affine point to (x, y, k).</div>
 
   <div class="legend">
     <span><i class="dot" style="background:#58a6ff"></i>P</span>
@@ -59,7 +60,8 @@
   </div>
 
   <div>
-    <button id="walk">Walk k·P</button>
+    <button id="walk">Walk k·P (2D)</button>
+    <button id="walk3d">3D Walk</button>
     <button id="clear">Clear</button>
   </div>
 
@@ -150,6 +152,77 @@ function drawBase() {
   for (const p of points) drawDot(p, "#2ea8ff44", 3.5);
 }
 
+function project3D(x, y, k, order) {
+  const mid = (P - 1) / 2;
+  const nx = (x - mid) / mid, ny = (y - mid) / mid;
+  return {
+    x: cv.width / 2 + (nx - ny) * 160,
+    y: cv.height * 0.68 + (nx + ny) * 48 - (k / order) * 360
+  };
+}
+
+function draw3DAxes(order) {
+  const last = P - 1;
+  ctx.strokeStyle = "#30363d";
+  ctx.lineWidth = 1;
+
+  for (let i = 0; i <= last; i += 16) {
+    let a = project3D(i, 0, 0, order), b = project3D(i, last, 0, order);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    a = project3D(0, i, 0, order); b = project3D(last, i, 0, order);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  }
+
+  const center = (P - 1) / 2;
+  const bottom = project3D(center, center, 0, order);
+  const top = project3D(center, center, order, order);
+  ctx.strokeStyle = "#8b949e";
+  ctx.beginPath(); ctx.moveTo(bottom.x, bottom.y); ctx.lineTo(top.x, top.y); ctx.stroke();
+
+  ctx.fillStyle = "#c9d1d9";
+  ctx.font = "12px ui-monospace, monospace";
+  ctx.fillText("x", project3D(last, 0, 0, order).x + 5, project3D(last, 0, 0, order).y);
+  ctx.fillText("y", project3D(0, last, 0, order).x - 12, project3D(0, last, 0, order).y);
+  ctx.fillText("k", top.x + 7, top.y);
+
+  for (const k of [0, order]) {
+    const marker = project3D(center, center, k, order);
+    ctx.beginPath(); ctx.arc(marker.x, marker.y, 5, 0, 2 * Math.PI);
+    ctx.strokeStyle = "#d29922"; ctx.stroke();
+    ctx.fillText(k === 0 ? "O (k=0)" : `O (k=${order})`, marker.x + 9, marker.y + 4);
+  }
+}
+
+function draw3DWalk(trail, current, order) {
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  draw3DAxes(order);
+
+  const path = [...trail, ...(current && current.point !== O ? [current] : [])];
+  if (path.length > 1) {
+    ctx.strokeStyle = "#3fb950";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    path.forEach(({ point, k }, i) => {
+      const pos = project3D(point.x, point.y, k, order);
+      if (i === 0) ctx.moveTo(pos.x, pos.y);
+      else ctx.lineTo(pos.x, pos.y);
+    });
+    ctx.stroke();
+  }
+
+  for (const { point, k } of path) {
+    const pos = project3D(point.x, point.y, k, order);
+    ctx.beginPath(); ctx.arc(pos.x, pos.y, 3.5, 0, 2 * Math.PI);
+    ctx.fillStyle = "#3fb950"; ctx.fill();
+  }
+
+  if (current && current.point !== O) {
+    const pos = project3D(current.point.x, current.point.y, current.k, order);
+    ctx.beginPath(); ctx.arc(pos.x, pos.y, 6, 0, 2 * Math.PI);
+    ctx.fillStyle = "#58a6ff"; ctx.fill();
+  }
+}
+
 function drawLine(s, c, color) {               // y ≡ s x + c (mod P), wrapping
   ctx.fillStyle = color;
   for (let x = 0; x < P; x++) {
@@ -167,6 +240,7 @@ function drawVertical(x, color) {
 const info = document.getElementById("info");
 let sel = [];
 let walking = null;
+let view3d = false;
 
 function fmt(p) { return p === O ? "O (infinity)" : `(${p.x}, ${p.y})`; }
 
@@ -223,6 +297,7 @@ function showAddition(p, q) {
 
 cv.addEventListener("click", e => {
   stopWalk();
+  if (view3d) return;
   const rect = cv.getBoundingClientRect();
   const fx = Math.floor((e.clientX - rect.left) / CELL);
   const fy = Math.floor((cv.height - (e.clientY - rect.top)) / CELL);
@@ -244,6 +319,7 @@ function stopWalk() { if (walking) { clearInterval(walking); walking = null; } }
 
 document.getElementById("walk").addEventListener("click", () => {
   stopWalk();
+  view3d = false;
   const S = sel.length >= 1 ? sel[sel.length - 1] : cur.G;   // walk from selection (or G)
   sel = [];
   let k = 1, acc = { ...S }, trail = [];
@@ -269,14 +345,41 @@ document.getElementById("walk").addEventListener("click", () => {
   }, 100);
 });
 
+document.getElementById("walk3d").addEventListener("click", () => {
+  stopWalk();
+  view3d = true;
+  const S = sel.length >= 1 ? sel[sel.length - 1] : cur.G;
+  const order = orderOf(S);
+  sel = [];
+  let k = 1, acc = { ...S }, trail = [];
+
+  walking = setInterval(() => {
+    const current = { k, point: acc };
+    draw3DWalk(trail, current, order);
+    info.textContent = acc === O
+      ? `Returned to O at k = ${k}\n\nO has no affine (x, y) coordinates.\nThe two O markers show the same group\nidentity at the start and end of the lift.`
+      : `Lifted walk from P = ${fmt(S)}\n\n(${acc.x}, ${acc.y}, ${k})\n\n` +
+        `k·P = (${acc.x}, ${acc.y})\n${k} of ${order - 1} affine points in this subgroup`;
+
+    if (acc === O) {
+      stopWalk();
+      return;
+    }
+
+    trail.push(current);
+    acc = add(acc, S);
+    k++;
+  }, 100);
+});
+
 document.getElementById("clear").addEventListener("click", () => {
-  stopWalk(); sel = [];
+  stopWalk(); sel = []; view3d = false;
   drawBase();
   info.textContent = defaultText();
 });
 
 document.getElementById("curve").addEventListener("change", e => {
-  stopWalk(); sel = [];
+  stopWalk(); sel = []; view3d = false;
   cur = CURVES[+e.target.value];
   rebuild(); drawBase();
   info.textContent = defaultText();
