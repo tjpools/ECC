@@ -31,11 +31,12 @@
   .legend span { margin-right: 14px; }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%;
          margin-right: 4px; vertical-align: -1px; }
-  #cayley { flex-basis: 100%; max-width: 1050px; }
+  #cayley { flex-basis: 100%; max-width: 1500px; }
   #cayley h2 { color: #e6edf3; font-size: 17px; }
   .tables { display: flex; flex-wrap: wrap; gap: 24px; }
-  .table-panel { flex: 1 1 380px; min-width: 0; }
+  .table-panel { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; }
   .table-panel h3 { color: #e6edf3; margin-bottom: 4px; }
+  .table-panel .sub { flex: 1; }
   .table-panel canvas { display: block; width: 100%; max-width: 480px; height: auto; }
   .table-detail { min-height: 4.5em; white-space: pre-wrap; overflow-wrap: anywhere; }
   .table-panel canvas:focus-visible { outline: 2px solid #58a6ff; }
@@ -78,9 +79,10 @@
 
 <section id="cayley">
   <h2>Cayley table comparison</h2>
-  <p>Each cell is row point + column point, including O. Hover, click, or focus a
-    table and use the arrow keys to inspect a sum. Rows run top to bottom;
-    columns run left to right.</p>
+  <p>Each cell is row point + column point, including O. Hover or use the arrow
+    keys to inspect a sum. Click a cell (or press Enter or Space) to show its
+    addition on the <a href="#cv">curve above</a>. Rows run top to bottom;
+    columns left to right.</p>
   <p class="sub">Hue represents the output's cyclic index: red wraps back to red.
     In the product table, darker and lighter colors distinguish the output's
     Z/2 coordinate. Colors and patterns depend on the chosen generators and
@@ -94,6 +96,15 @@
         aria-label="Cayley table for Z/103. Use arrow keys to inspect cells."
         aria-describedby="cyclic-detail"></canvas>
       <div id="cyclic-detail" class="table-detail" aria-live="polite"></div>
+    </div>
+    <div class="table-panel">
+      <h3>Z/100 — cyclic, composite</h3>
+      <p class="sub">Rows and columns: iG, i = 0…99.<br>
+        Cell hue: (i + j) mod 100.</p>
+      <canvas id="cayley-composite" width="480" height="480" tabindex="0"
+        aria-label="Cayley table for Z/100. Use arrow keys to inspect cells."
+        aria-describedby="composite-detail"></canvas>
+      <div id="composite-detail" class="table-detail" aria-live="polite"></div>
     </div>
     <div class="table-panel">
       <h3>Z/2 × Z/50 — product blocks</h3>
@@ -303,6 +314,17 @@ function showPoint(p) {
 function showAddition(p, q) {
   drawBase();
   const sum = add(p, q);
+
+  if (p === O || q === O) {
+    if (sum !== O) drawDot(sum, "#3fb950", 6);
+    info.textContent =
+      `P = ${fmt(p)}\nQ = ${fmt(q)}\n\n` +
+      `O is the identity: adding it leaves\nthe other point unchanged.\n` +
+      `O has no affine coordinates, so there\nis no chord or tangent to draw.\n\n` +
+      `P + Q = ${fmt(sum)}`;
+    return;
+  }
+
   const doubling = p.x === q.x && p.y === q.y;
 
   if (sum === O) {
@@ -419,12 +441,15 @@ document.getElementById("clear").addEventListener("click", () => {
   info.textContent = defaultText();
 });
 
-document.getElementById("curve").addEventListener("change", e => {
+function selectCurve(index) {
   stopWalk(); sel = []; view3d = false;
-  cur = CURVES[+e.target.value];
+  cur = CURVES[index];
+  document.getElementById("curve").value = String(index);
   rebuild(); drawBase();
   info.textContent = defaultText();
-});
+}
+
+document.getElementById("curve").addEventListener("change", e => selectCurve(+e.target.value));
 
 // ----- Cayley table comparison -----------------------------------------------
 function pointKey(p) { return p === O ? "O" : `${p.x},${p.y}`; }
@@ -493,7 +518,7 @@ function drawCayley(canvas, table) {
   }
 }
 
-function setupCayley(canvasId, detailId, table) {
+function setupCayley(canvasId, detailId, table, curveIndex) {
   const canvas = document.getElementById(canvasId);
   const detail = document.getElementById(detailId);
   const n = table.elements.length;
@@ -519,13 +544,27 @@ function setupCayley(canvasId, detailId, table) {
   }
   function select(e) {
     const rect = canvas.getBoundingClientRect();
-    col = Math.min(n - 1, Math.max(0, Math.floor((e.clientX - rect.left) / rect.width * n)));
-    row = Math.min(n - 1, Math.max(0, Math.floor((e.clientY - rect.top) / rect.height * n)));
+    col = Math.min(n - 1, Math.max(0, Math.floor((e.clientX - rect.left - canvas.clientLeft) / canvas.clientWidth * n)));
+    row = Math.min(n - 1, Math.max(0, Math.floor((e.clientY - rect.top - canvas.clientTop) / canvas.clientHeight * n)));
     show();
   }
+  function showOnCurve() {
+    selectCurve(curveIndex);
+    const p = table.elements[row], q = table.elements[col];
+    sel = [p, q].filter(point => point !== O);
+    showAddition(p, q);
+  }
   canvas.addEventListener("pointermove", select);
-  canvas.addEventListener("click", select);
+  canvas.addEventListener("click", e => {
+    select(e);
+    showOnCurve();
+  });
   canvas.addEventListener("keydown", e => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      showOnCurve();
+      return;
+    }
     if (e.key === "ArrowLeft") col = Math.max(0, col - 1);
     else if (e.key === "ArrowRight") col = Math.min(n - 1, col + 1);
     else if (e.key === "ArrowUp") row = Math.max(0, row - 1);
@@ -540,8 +579,9 @@ function setupCayley(canvasId, detailId, table) {
 rebuild();
 drawBase();
 info.textContent = defaultText();
-setupCayley("cayley-cyclic", "cyclic-detail", buildCayley(CURVES[0], false));
-setupCayley("cayley-product", "product-detail", buildCayley(CURVES[2], true));
+setupCayley("cayley-cyclic", "cyclic-detail", buildCayley(CURVES[0], false), 0);
+setupCayley("cayley-composite", "composite-detail", buildCayley(CURVES[1], false), 1);
+setupCayley("cayley-product", "product-detail", buildCayley(CURVES[2], true), 2);
 </script>
 </body>
 </html>
