@@ -31,6 +31,14 @@
   .legend span { margin-right: 14px; }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%;
          margin-right: 4px; vertical-align: -1px; }
+  #cayley { flex-basis: 100%; max-width: 1050px; }
+  #cayley h2 { color: #e6edf3; font-size: 17px; }
+  .tables { display: flex; flex-wrap: wrap; gap: 24px; }
+  .table-panel { flex: 1 1 380px; min-width: 0; }
+  .table-panel h3 { color: #e6edf3; margin-bottom: 4px; }
+  .table-panel canvas { display: block; width: 100%; max-width: 480px; height: auto; }
+  .table-detail { min-height: 4.5em; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .table-panel canvas:focus-visible { outline: 2px solid #58a6ff; }
 </style>
 </head>
 <body>
@@ -68,6 +76,37 @@
   <div id="info"></div>
 </div>
 
+<section id="cayley">
+  <h2>Cayley table comparison</h2>
+  <p>Each cell is row point + column point, including O. Hover, click, or focus a
+    table and use the arrow keys to inspect a sum. Rows run top to bottom;
+    columns run left to right.</p>
+  <p class="sub">Hue represents the output's cyclic index: red wraps back to red.
+    In the product table, darker and lighter colors distinguish the output's
+    Z/2 coordinate. Colors and patterns depend on the chosen generators and
+    ordering; they are not the affine coordinates or a measure of security.</p>
+  <div class="tables">
+    <div class="table-panel">
+      <h3>Z/103 — one cycle</h3>
+      <p class="sub">Rows and columns: iG, i = 0…102.<br>
+        Cell hue: (i + j) mod 103.</p>
+      <canvas id="cayley-cyclic" width="480" height="480" tabindex="0"
+        aria-label="Cayley table for Z/103. Use arrow keys to inspect cells."
+        aria-describedby="cyclic-detail"></canvas>
+      <div id="cyclic-detail" class="table-detail" aria-live="polite"></div>
+    </div>
+    <div class="table-panel">
+      <h3>Z/2 × Z/50 — product blocks</h3>
+      <p class="sub">Rows and columns: aT + kH, a = 0,1; k = 0…49.<br>
+        Cell brightness: (a + b) mod 2; hue: (k + l) mod 50.</p>
+      <canvas id="cayley-product" width="480" height="480" tabindex="0"
+        aria-label="Cayley table for Z/2 times Z/50. Use arrow keys to inspect cells."
+        aria-describedby="product-detail"></canvas>
+      <div id="product-detail" class="table-detail" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+
 <script>
 "use strict";
 const P = 97;
@@ -96,33 +135,35 @@ function inv(a, m = P) {            // extended Euclid
 
 // ----- group law -----------------------------------------------------------
 const O = null;
-function slope(p, q) {
+function slope(p, q, curve = cur) {
   if (p.x === q.x && p.y === q.y)
-    return mod((3 * p.x * p.x + cur.a) * inv(2 * p.y));
+    return mod((3 * p.x * p.x + curve.a) * inv(2 * p.y));
   return mod((q.y - p.y) * inv(q.x - p.x));
 }
-function add(p, q) {
+function add(p, q, curve = cur) {
   if (p === O) return q;
   if (q === O) return p;
   if (p.x === q.x && mod(p.y + q.y) === 0) return O;
-  const s = slope(p, q);
+  const s = slope(p, q, curve);
   const x = mod(s * s - p.x - q.x);
   return { x, y: mod(s * (p.x - x) - p.y) };
 }
-function orderOf(p) {               // smallest k > 0 with k·p = O
+function orderOf(p, curve = cur) {  // smallest k > 0 with k·p = O
   let k = 1, acc = p;
-  while (acc !== O) { acc = add(acc, p); k++; }
+  while (acc !== O) { acc = add(acc, p, curve); k++; }
   return k;
 }
 
 // ----- the set of curve points ---------------------------------------------
 let points = [];
-function rebuild() {
-  points = [];
+function curvePoints(curve) {
+  const result = [];
   for (let x = 0; x < P; x++)
     for (let y = 0; y < P; y++)
-      if (mod(y * y) === mod(x * x * x + cur.a * x + cur.b)) points.push({ x, y });
+      if (mod(y * y) === mod(x * x * x + curve.a * x + curve.b)) result.push({ x, y });
+  return result;
 }
+function rebuild() { points = curvePoints(cur); }
 
 // ----- drawing ---------------------------------------------------------------
 const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
@@ -385,9 +426,122 @@ document.getElementById("curve").addEventListener("change", e => {
   info.textContent = defaultText();
 });
 
+// ----- Cayley table comparison -----------------------------------------------
+function pointKey(p) { return p === O ? "O" : `${p.x},${p.y}`; }
+
+function multiples(p, count, curve) {
+  const result = [];
+  let acc = O;
+  for (let k = 0; k < count; k++) {
+    result.push(acc);
+    acc = add(acc, p, curve);
+  }
+  return result;
+}
+
+function buildCayley(curve, product) {
+  let elements, basis;
+  if (product) {
+    const candidates = curvePoints(curve);
+    const H = candidates.find(p => orderOf(p, curve) === 50);
+    if (!H) throw new Error("No order-50 point found for the product table");
+    const cycle = multiples(H, 50, curve);
+    const subgroup = new Set(cycle.map(pointKey));
+    const T = candidates.find(p => orderOf(p, curve) === 2 && !subgroup.has(pointKey(p)));
+    if (!T) throw new Error("No independent order-2 point found for the product table");
+    elements = [...cycle, ...cycle.map(p => add(T, p, curve))];
+    basis = `T = ${fmt(T)}, H = ${fmt(H)}`;
+  } else {
+    elements = multiples(curve.G, curve.N, curve);
+    basis = `G = ${fmt(curve.G)}`;
+  }
+
+  const indices = new Map(elements.map((p, i) => [pointKey(p), i]));
+  if (indices.size !== curve.N) throw new Error("Cayley table basis does not enumerate the group");
+  const sums = elements.map(row => elements.map(column => {
+    const index = indices.get(pointKey(add(row, column, curve)));
+    if (index === undefined) throw new Error("Cayley table sum is not in the group");
+    return index;
+  }));
+  return { elements, sums, basis, product };
+}
+
+function cayleyLabel(index, product) {
+  return product ? `(${Math.floor(index / 50)}, ${index % 50})` : `${index}`;
+}
+
+function drawCayley(canvas, table) {
+  const context = canvas.getContext("2d");
+  const n = table.elements.length, size = canvas.width / n;
+  for (let row = 0; row < n; row++) {
+    for (let col = 0; col < n; col++) {
+      const value = table.sums[row][col];
+      const cyclicIndex = table.product ? value % 50 : value;
+      const period = table.product ? 50 : n;
+      const lightness = table.product && value >= 50 ? 72 : 42;
+      context.fillStyle = `hsl(${cyclicIndex * 360 / period}, 85%, ${lightness}%)`;
+      context.fillRect(col * size, row * size, size + 0.5, size + 0.5);
+    }
+  }
+  if (table.product) {
+    context.strokeStyle = "#ffffff";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(canvas.width / 2, 0); context.lineTo(canvas.width / 2, canvas.height);
+    context.moveTo(0, canvas.height / 2); context.lineTo(canvas.width, canvas.height / 2);
+    context.stroke();
+  }
+}
+
+function setupCayley(canvasId, detailId, table) {
+  const canvas = document.getElementById(canvasId);
+  const detail = document.getElementById(detailId);
+  const n = table.elements.length;
+  const context = canvas.getContext("2d");
+  drawCayley(canvas, table);
+  const image = context.getImageData(0, 0, canvas.width, canvas.height);
+  let row = 0, col = 0;
+  function show() {
+    const size = canvas.width / n;
+    context.putImageData(image, 0, 0);
+    context.strokeStyle = "#000";
+    context.lineWidth = 3;
+    context.strokeRect(col * size, row * size, size, size);
+    context.strokeStyle = "#fff";
+    context.lineWidth = 1;
+    context.strokeRect(col * size, row * size, size, size);
+    const sum = table.sums[row][col];
+    const label = i => cayleyLabel(i, table.product);
+    detail.textContent = `${table.basis}\n` +
+      `row ${label(row)}: ${fmt(table.elements[row])}\n` +
+      `column ${label(col)}: ${fmt(table.elements[col])}\n` +
+      `sum ${label(sum)}: ${fmt(table.elements[sum])}`;
+  }
+  function select(e) {
+    const rect = canvas.getBoundingClientRect();
+    col = Math.min(n - 1, Math.max(0, Math.floor((e.clientX - rect.left) / rect.width * n)));
+    row = Math.min(n - 1, Math.max(0, Math.floor((e.clientY - rect.top) / rect.height * n)));
+    show();
+  }
+  canvas.addEventListener("pointermove", select);
+  canvas.addEventListener("click", select);
+  canvas.addEventListener("keydown", e => {
+    if (e.key === "ArrowLeft") col = Math.max(0, col - 1);
+    else if (e.key === "ArrowRight") col = Math.min(n - 1, col + 1);
+    else if (e.key === "ArrowUp") row = Math.max(0, row - 1);
+    else if (e.key === "ArrowDown") row = Math.min(n - 1, row + 1);
+    else return;
+    e.preventDefault();
+    show();
+  });
+  show();
+}
+
 rebuild();
 drawBase();
 info.textContent = defaultText();
+setupCayley("cayley-cyclic", "cyclic-detail", buildCayley(CURVES[0], false));
+setupCayley("cayley-product", "product-detail", buildCayley(CURVES[2], true));
 </script>
 </body>
 </html>
