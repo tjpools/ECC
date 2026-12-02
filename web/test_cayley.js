@@ -17,12 +17,14 @@ function createLab() {
     }
   });
   for (const id of ["cv", "curve", "info", "walk", "walk3d", "clear",
+    "alice-private", "bob-private", "ecdh-run", "ecdh-result",
     "cayley-cyclic", "cyclic-detail", "cayley-composite", "composite-detail",
     "cayley-product", "product-detail"]) {
     elements[id] = {
       width: id === "cv" ? 679 : 480, height: id === "cv" ? 679 : 480,
       clientWidth: 480, clientHeight: 480, clientLeft: 1, clientTop: 1,
-      value: "0", textContent: "", listeners: {},
+      value: id === "alice-private" ? "7" : id === "bob-private" ? "11" :
+        id === "curve" ? "0" : "", textContent: "", listeners: {},
       getContext: () => drawing,
       getBoundingClientRect: () => ({ left: 0, top: 0 }),
       addEventListener(type, handler) { this.listeners[type] = handler; }
@@ -37,6 +39,21 @@ function createLab() {
   vm.runInContext(script, context);
   return { elements, context, cleared: () => cleared };
 }
+
+test("toy ECDH computes matching shared points", () => {
+  const { elements } = createLab();
+  assert.match(elements["ecdh-result"].textContent, /Alice keeps a = 7/);
+  assert.match(elements["ecdh-result"].textContent, /Shared point:/);
+  assert.match(elements["ecdh-result"].textContent, /a\(bG\) = b\(aG\) = abG/);
+});
+
+test("toy ECDH rejects invalid private scalars", () => {
+  const { elements } = createLab();
+  elements["alice-private"].value = "0";
+  elements["ecdh-run"].listeners.click();
+  assert.equal(elements["ecdh-result"].textContent,
+    "Private scalars must be integers from 1 to 102.");
+});
 
 function clickCell(canvas, row, col, count) {
   canvas.listeners.click({

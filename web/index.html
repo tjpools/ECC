@@ -28,6 +28,24 @@
     background: #161b22; border: 1px solid #30363d; border-radius: 6px;
     padding: 12px 14px; min-height: 230px; white-space: pre-wrap;
   }
+  #ecdh {
+    flex-basis: 100%; max-width: 1080px; box-sizing: border-box;
+    background: #161b22; border: 1px solid #30363d; border-radius: 6px;
+    padding: 16px;
+  }
+  #ecdh h2 { color: #e6edf3; font-size: 17px; margin: 0 0 6px; }
+  .warning { color: #d29922; }
+  .key-exchange { display: flex; flex-wrap: wrap; gap: 18px; align-items: end; }
+  .key-exchange label { display: flex; flex-direction: column; gap: 4px; }
+  .key-exchange input {
+    width: 120px; background: #0d1117; color: #c9d1d9;
+    border: 1px solid #30363d; border-radius: 6px; padding: 7px 8px;
+    font: inherit;
+  }
+  #ecdh-result {
+    margin-top: 14px; padding: 12px 14px; background: #0d1117;
+    border: 1px solid #30363d; border-radius: 6px; white-space: pre-wrap;
+  }
   .legend span { margin-right: 14px; }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%;
          margin-right: 4px; vertical-align: -1px; }
@@ -76,6 +94,26 @@
 
   <div id="info"></div>
 </div>
+
+<section id="ecdh">
+  <h2>Toy Elliptic-Curve Diffie-Hellman (ECDH)</h2>
+  <p class="sub">Alice and Bob exchange public points and independently compute the same
+    shared point. Their private integers remain secret.</p>
+  <p class="warning">Learning demo only: with roughly 100 possible group elements, this can
+    be broken by brute force immediately.</p>
+  <div class="key-exchange">
+    <label>
+      Alice's private a
+      <input id="alice-private" type="number" min="1" max="102" value="7">
+    </label>
+    <label>
+      Bob's private b
+      <input id="bob-private" type="number" min="1" max="99" value="11">
+    </label>
+    <button id="ecdh-run">Exchange keys</button>
+  </div>
+  <div id="ecdh-result" aria-live="polite"></div>
+</section>
 
 <section id="cayley">
   <h2>Cayley table comparison</h2>
@@ -163,6 +201,16 @@ function orderOf(p, curve = cur) {  // smallest k > 0 with k·p = O
   let k = 1, acc = p;
   while (acc !== O) { acc = add(acc, p, curve); k++; }
   return k;
+}
+
+function multiply(k, p, curve = cur) {
+  let result = O, addend = p;
+  while (k > 0) {
+    if (k % 2 === 1) result = add(result, addend, curve);
+    addend = add(addend, addend, curve);
+    k = Math.floor(k / 2);
+  }
+  return result;
 }
 
 // ----- the set of curve points ---------------------------------------------
@@ -447,9 +495,59 @@ function selectCurve(index) {
   document.getElementById("curve").value = String(index);
   rebuild(); drawBase();
   info.textContent = defaultText();
+  updateEcdhLimits();
+  runEcdh();
 }
 
 document.getElementById("curve").addEventListener("change", e => selectCurve(+e.target.value));
+
+// ----- toy ECDH -------------------------------------------------------------
+const alicePrivate = document.getElementById("alice-private");
+const bobPrivate = document.getElementById("bob-private");
+const ecdhResult = document.getElementById("ecdh-result");
+
+function updateEcdhLimits() {
+  alicePrivate.max = String(orderOf(cur.G) - 1);
+  bobPrivate.max = alicePrivate.max;
+}
+
+function parsePrivateKey(input) {
+  const value = Number(input.value);
+  const max = orderOf(cur.G) - 1;
+  if (!Number.isInteger(value) || value < 1 || value > max)
+    throw new Error(`Private scalars must be integers from 1 to ${max}.`);
+  return value;
+}
+
+function runEcdh() {
+  let alice, bob;
+  try {
+    alice = parsePrivateKey(alicePrivate);
+    bob = parsePrivateKey(bobPrivate);
+  } catch (error) {
+    ecdhResult.textContent = error.message;
+    return;
+  }
+
+  const alicePublic = multiply(alice, cur.G);
+  const bobPublic = multiply(bob, cur.G);
+  const aliceSecret = multiply(alice, bobPublic);
+  const bobSecret = multiply(bob, alicePublic);
+  if (pointKey(aliceSecret) !== pointKey(bobSecret))
+    throw new Error("ECDH invariant failed: both parties computed different points.");
+
+  ecdhResult.textContent =
+    `Public parameters: ${cur.name} (mod 97), G = ${fmt(cur.G)}, order n = ${orderOf(cur.G)}\n\n` +
+    `Alice keeps a = ${alice}; publishes A = aG = ${fmt(alicePublic)}\n` +
+    `Bob keeps   b = ${bob}; publishes B = bG = ${fmt(bobPublic)}\n\n` +
+    `After the exchange:\n` +
+    `Alice computes aB = ${alice} · ${fmt(bobPublic)} = ${fmt(aliceSecret)}\n` +
+    `Bob computes   bA = ${bob} · ${fmt(alicePublic)} = ${fmt(bobSecret)}\n\n` +
+    `Shared point: ${fmt(aliceSecret)} because a(bG) = b(aG) = abG.\n` +
+    `An observer sees only G, A, and B, but this tiny demo can test all 1…n−1 scalars.`;
+}
+
+document.getElementById("ecdh-run").addEventListener("click", runEcdh);
 
 // ----- Cayley table comparison -----------------------------------------------
 function pointKey(p) { return p === O ? "O" : `${p.x},${p.y}`; }
@@ -579,6 +677,8 @@ function setupCayley(canvasId, detailId, table, curveIndex) {
 rebuild();
 drawBase();
 info.textContent = defaultText();
+updateEcdhLimits();
+runEcdh();
 setupCayley("cayley-cyclic", "cyclic-detail", buildCayley(CURVES[0], false), 0);
 setupCayley("cayley-composite", "composite-detail", buildCayley(CURVES[1], false), 1);
 setupCayley("cayley-product", "product-detail", buildCayley(CURVES[2], true), 2);
